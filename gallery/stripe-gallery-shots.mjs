@@ -1,0 +1,40 @@
+// Captures raw app screenshots for the Stripe gig gallery (one real test-mode purchase).
+import { chromium } from 'playwright';
+const out = process.argv[2];
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1920, height: 1154 } });
+await page.goto('https://roastery-payments-demo.aboudh-dev.workers.dev/?story=1', { waitUntil: 'networkidle' });
+await page.addStyleTag({ content: '*{cursor:none!important}' });
+let paid = false;
+try {
+  await page.getByTestId('buy-sub').click();
+  const f = page.frameLocator('iframe[name*="embedded-checkout"]').first();
+  await f.locator('#cardNumber').waitFor({ timeout: 30000 });
+  await f.locator('#cardNumber').pressSequentially('4242424242424242', { delay: 30 });
+  await f.locator('#cardExpiry').pressSequentially('1234', { delay: 40 });
+  await f.locator('#cardCvc').pressSequentially('123', { delay: 40 });
+  await f.locator('#billingName').pressSequentially('Jamie Rivera', { delay: 30 });
+  await page.screenshot({ path: `${out}/checkout.png` });
+  await f.getByRole('button', { name: /^(Subscribe|Pay)$/ }).first().click();
+  await page.locator('.ledger li.processed').first().waitFor({ timeout: 40000 });
+  paid = true;
+  await page.waitForTimeout(6000);
+  await page.getByTestId('resend').click();
+  await page.locator('.ledger li.duplicate').first().waitFor({ timeout: 20000 });
+  await page.waitForTimeout(2500);
+} catch (e) { console.log('purchase step failed:', String(e).slice(0, 120)); await page.keyboard.press('Escape').catch(() => {}); }
+await page.getByTestId('forge').click({ timeout: 5000 }).catch(() => {});
+await page.waitForTimeout(3500);
+await page.screenshot({ path: `${out}/payments.png` });
+await page.locator('.machine').screenshot({ path: `${out}/machine.png` });
+await page.getByTestId('tab-repair').click();
+await page.getByTestId('scan').click();
+await page.getByTestId('repair').waitFor({ timeout: 30000 });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: `${out}/repair-problems.png` });
+await page.getByTestId('repair').click();
+await page.getByTestId('reset').waitFor({ timeout: 30000 });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: `${out}/repair-fixed.png` });
+console.log('paid:', paid);
+await browser.close();

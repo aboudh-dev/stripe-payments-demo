@@ -1,0 +1,111 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=block" rel="stylesheet">
+<style>
+@page{size:Letter;margin:0}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Instrument Sans',sans-serif;color:#1f2a24;font-size:10.5pt;line-height:1.5}
+.page{width:8.5in;height:11in;padding:.7in .75in;position:relative;page-break-after:always;background:#fbfcfa}
+.page:last-child{page-break-after:auto}
+h1{font-family:'Bricolage Grotesque';font-weight:800;font-size:34pt;letter-spacing:-.04em;line-height:1}
+h2{font-family:'Bricolage Grotesque';font-weight:800;font-size:17pt;letter-spacing:-.02em;margin:22px 0 10px}
+.sub{color:#55635a;margin-top:8px;font-size:11.5pt}
+.tag{display:inline-block;background:#eef2ec;border:1.5px solid #1f2a24;border-radius:99px;padding:2px 10px;font-weight:600;font-size:9pt;margin-bottom:14px}
+.score{display:flex;gap:12px;margin:22px 0}
+.score div{flex:1;border:2px solid #1f2a24;border-radius:14px;padding:12px 14px;background:#fff}
+.score b{display:block;font-family:'Bricolage Grotesque';font-size:24pt;font-weight:800;line-height:1.1}
+.bad{color:#d9473f}.warn{color:#c47a12}.ok{color:#1f9d63}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+td,th{text-align:left;padding:8px 8px;border-bottom:1px solid #dfe5dc;vertical-align:top;font-size:9.8pt}
+th{font-size:8.5pt;color:#55635a;font-weight:600}
+.sev{font-weight:700;font-size:8.5pt;border-radius:99px;padding:2px 8px;white-space:nowrap;color:#fff}
+.sev.c{background:#d9473f}.sev.h{background:#e07b2a}.sev.m{background:#c9a227}.sev.l{background:#7d8b82}
+.st{font-weight:600;font-size:9pt;white-space:nowrap}
+.f{border:1.5px solid #dfe5dc;border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff;break-inside:avoid}
+.f h3{font-size:11pt;font-weight:600;margin-bottom:4px;display:flex;gap:8px;align-items:center}
+.f p{margin-top:3px}
+.f .k{font-weight:600}
+code{font-family:'JetBrains Mono';font-size:8.6pt;background:#eef2ec;padding:1px 4px;border-radius:4px}
+.foot{position:absolute;bottom:.45in;left:.75in;right:.75in;font-size:8.5pt;color:#7d8b82;display:flex;justify-content:space-between}
+ul{margin:6px 0 0 18px}li{margin:3px 0}
+</style></head><body>
+
+<section class="page">
+  <span class="tag">Sample report · fictional client</span>
+  <h1>Stripe integration<br>health check</h1>
+  <p class="sub">Demo Roastery online store · Node + Cloudflare Workers · reviewed in Stripe test mode</p>
+  <div class="score">
+    <div><b class="bad">2</b>critical</div><div><b class="warn">3</b>high</div><div><b>3</b>medium / low</div><div><b class="ok">8 / 8</b>fixed &amp; re-tested</div>
+  </div>
+  <h2>Summary in plain English</h2>
+  <p>Payments were going through, but the store could not be trusted to know about them. Anyone could send the shop a
+  fake "payment succeeded" message, Stripe's normal retries could ship an order twice, and some paid orders never
+  left "unpaid" because the order was only updated when the customer came back to the thank-you page.</p>
+  <p style="margin-top:8px">Over the last 60 days this left <b>11 orders out of sync</b> with Stripe: 5 paid orders stuck or missing, 2
+  refunds still marked paid, 1 order shipped on a declined card, 1 duplicate and 2 wrong amounts. All were repaired
+  and the causes fixed, so it can't happen again.</p>
+  <h2>Findings at a glance</h2>
+  <table>
+    <tr><th>#</th><th>Finding</th><th>Severity</th><th>Status</th></tr>
+    <tr><td>1</td><td>Webhook accepts unsigned requests (fake payments possible)</td><td><span class="sev c">Critical</span></td><td class="st ok">Fixed</td></tr>
+    <tr><td>2</td><td>Orders fulfilled from the success page, not from webhooks</td><td><span class="sev c">Critical</span></td><td class="st ok">Fixed</td></tr>
+    <tr><td>3</td><td>Retried webhooks processed twice (double shipping)</td><td><span class="sev h">High</span></td><td class="st ok">Fixed</td></tr>
+    <tr><td>4</td><td>Refunds and disputes never reach the order system</td><td><span class="sev h">High</span></td><td class="st ok">Fixed</td></tr>
+    <tr><td>5</td><td>Full-access secret key used where a restricted key would do</td><td><span class="sev h">High</span></td><td class="st ok">Fixed</td></tr>
+    <tr><td>6</td><td>Subscription updates applied out of order</td><td><span class="sev m">Medium</span></td><td class="st ok">Fixed</td></tr>
+    <tr><td>7</td><td>Hard-coded card-only payment methods</td><td><span class="sev m">Medium</span></td><td class="st ok">Fixed</td></tr>
+    <tr><td>8</td><td>Delayed payment methods never marked paid</td><td><span class="sev l">Low</span></td><td class="st ok">Fixed</td></tr>
+  </table>
+  <div class="foot"><span>Stripe integration health check · Demo Roastery (sample)</span><span>1 / 3</span></div>
+</section>
+
+<section class="page">
+  <h2 style="margin-top:0">Findings in detail</h2>
+  <div class="f"><h3><span class="sev c">Critical</span>1. Webhook accepts unsigned requests</h3>
+    <p><span class="k">What it means:</span> anyone who finds the webhook address can send a fake "checkout completed" message and get an order marked paid without paying.</p>
+    <p><span class="k">Fix:</span> every request is verified against Stripe's signature (<code>constructEventAsync</code> with the endpoint secret) before anything is read. Failed checks are logged and change nothing.</p>
+    <p><span class="k">Proof:</span> a forged request now returns 400 and appears in the log as rejected.</p></div>
+  <div class="f"><h3><span class="sev c">Critical</span>2. Orders fulfilled from the success page</h3>
+    <p><span class="k">What it means:</span> if a customer closes the tab after paying, the order stays "unpaid" forever. This caused 5 of the 11 broken orders.</p>
+    <p><span class="k">Fix:</span> fulfilment moved to <code>checkout.session.completed</code> and <code>checkout.session.async_payment_succeeded</code>, gated on <code>payment_status</code>. The success page only shows status.</p></div>
+  <div class="f"><h3><span class="sev h">High</span>3. Retried webhooks processed twice</h3>
+    <p><span class="k">What it means:</span> Stripe re-sends events when your server is slow. Each re-send created another shipment.</p>
+    <p><span class="k">Fix:</span> the Stripe event id is stored as a unique key, and the event and its order changes are written in one database transaction. Repeats are skipped and logged.</p></div>
+  <div class="f"><h3><span class="sev h">High</span>4. Refunds and disputes never reach the order system</h3>
+    <p><span class="k">What it means:</span> refunded orders still showed as paid and could still ship.</p>
+    <p><span class="k">Fix:</span> handlers for <code>charge.refunded</code> and <code>charge.dispute.created</code> update the order and stop fulfilment.</p></div>
+  <div class="f"><h3><span class="sev h">High</span>5. Full-access secret key in use</h3>
+    <p><span class="k">What it means:</span> if the server were compromised, the key could do anything on the Stripe account, including payouts settings.</p>
+    <p><span class="k">Fix:</span> replaced with a restricted key limited to Checkout, customers, subscriptions and refunds. The server refuses to start with a live key outside production.</p></div>
+  <div class="foot"><span>Stripe integration health check · Demo Roastery (sample)</span><span>2 / 3</span></div>
+</section>
+
+<section class="page">
+  <div class="f"><h3><span class="sev m">Medium</span>6. Subscription updates applied out of order</h3>
+    <p><span class="k">What it means:</span> Stripe doesn't guarantee event order, so an older "past due" could overwrite a newer "active".</p>
+    <p><span class="k">Fix:</span> each subscription row keeps the time of the last event applied; older events are ignored.</p></div>
+  <div class="f"><h3><span class="sev m">Medium</span>7. Hard-coded card-only payment methods</h3>
+    <p><span class="k">What it means:</span> customers never saw wallets or local payment methods that convert better.</p>
+    <p><span class="k">Fix:</span> removed the hard-coded list so payment methods are managed from the Stripe Dashboard.</p></div>
+  <div class="f"><h3><span class="sev l">Low</span>8. Delayed payment methods never marked paid</h3>
+    <p><span class="k">Fix:</span> added the async success and failure events, so bank-based payments complete or fail correctly.</p></div>
+  <h2>Order data repaired</h2>
+  <p>Every order from the last 60 days was compared with Stripe. 11 mismatches were fixed in one transaction:</p>
+  <ul>
+    <li>3 paid orders stuck as unpaid → marked paid and released for shipping</li>
+    <li>2 paid orders with no record → recreated from Stripe</li>
+    <li>2 refunds still marked paid → marked refunded, fulfilment stopped</li>
+    <li>1 order shipped on a declined card → marked failed and flagged for follow-up</li>
+    <li>1 duplicate and 2 wrong amounts → corrected to match Stripe</li>
+  </ul>
+  <h2>How it was tested</h2>
+  <ul>
+    <li>Real test-mode checkouts (one-time and subscription), including a declined card</li>
+    <li>A re-delivered event and a forged request, each checked in the log</li>
+    <li>A second reconciliation run after the fixes: all orders match Stripe</li>
+  </ul>
+  <h2>Next steps for you</h2>
+  <ul><li>Add the live restricted key and live webhook secret (5 minutes; steps in the handover notes).</li>
+  <li>Keep the weekly reconciliation check switched on; any new mismatch shows up in the admin dashboard.</li></ul>
+  <div class="foot"><span>Stripe integration health check · Demo Roastery (sample)</span><span>3 / 3</span></div>
+</section>
+</body></html>
